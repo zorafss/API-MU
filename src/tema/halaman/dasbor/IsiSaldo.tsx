@@ -1,6 +1,6 @@
 'use client';
-// Isi saldo: pilih paket / nominal bebas, kupon, ringkasan, buat tagihan QRIS. MILIK ANDA.
-import type { CouponResult } from '@bangunweb/toko';
+// Isi saldo: pilih paket / nominal bebas, kupon, ringkasan, pop-up bayar QRIS. MILIK ANDA.
+import type { CouponResult, Package } from '@bangunweb/toko';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { buatPesanan } from '@/inti/bayar';
@@ -13,6 +13,8 @@ import { Isian, Pesan } from '../../Isian';
 import { Ikon } from '../../ikon';
 import { BannerVerifikasi, JudulDasbor, KotakGalat, Memuat, PilihPaket } from '../../Komponen';
 import { Tombol } from '../../Tombol';
+
+const sorot = (p: Package) => !!p.badge && /populer|terlaris|rekomendasi/i.test(p.badge);
 
 export default function IsiSaldo() {
   const { toko, store, sesi } = useSesi();
@@ -27,17 +29,19 @@ export default function IsiSaldo() {
   const [pesanBayar, setPesanBayar] = useState<{ jenis: 'galat' | 'peringatan'; teks: string } | null>(null);
   const [sibuk, setSibuk] = useState(false);
   const [modeBebas, setModeBebas] = useState(false);
-  // Bilah bayar lengket (HP/tablet, .bilah-bayar di gaya.css) disembunyikan saat kartu Ringkasan terlihat.
-  const ringkasanRef = useRef<HTMLElement | null>(null);
-  const [ringkasanTampak, setRingkasanTampak] = useState(false);
-  const adaData = !!data;
+  const [popupBuka, setPopupBuka] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+
+  // Sinkronisasi state React dengan native Top Layer <dialog> (selalu di atas badge Netlify).
   useEffect(() => {
-    const el = ringkasanRef.current;
-    if (!adaData || !el || !('IntersectionObserver' in window)) return;
-    const o = new IntersectionObserver(([m]) => setRingkasanTampak(!!m?.isIntersecting));
-    o.observe(el);
-    return () => o.disconnect();
-  }, [adaData]);
+    const d = dialogRef.current;
+    if (!d) return;
+    if (popupBuka) {
+      if (!d.open) d.showModal();
+    } else if (d.open) {
+      d.close();
+    }
+  }, [popupBuka]);
 
   // Pilihan awal dari ?paket= atau ?bebas=1, selain itu paket berlabel / pertama.
   useEffect(() => {
@@ -101,7 +105,7 @@ export default function IsiSaldo() {
     }
   }
 
-  async function bayar(dariBilah = false) {
+  async function bayar() {
     setPesanBayar(null);
     setSibuk(true);
     try {
@@ -113,24 +117,47 @@ export default function IsiSaldo() {
     } catch (e) {
       setSibuk(false);
       setPesanBayar({ jenis: kodeGalat(e) === 'email_unverified' ? 'peringatan' : 'galat', teks: pesanGalat(e) });
-      // Pesan galat ada di kartu Ringkasan: bawa pelanggan ke sana bila bayar dari bilah bawah.
-      if (dariBilah) ringkasanRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+  }
+
+  function bukaPopupJikaKecil() {
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1080px)').matches) {
+      setPopupBuka(true);
+    }
+  }
+
+  function tutupPopup() {
+    if (!sibuk) setPopupBuka(false);
   }
 
   const k = kupon?.hasil;
   const bisaBayar = modeBebas ? nominalSah : !!paket;
-  const bilahNama = modeBebas
-    ? t('isi_saldo.bebas')
-    : paket
-      ? `${paket.name} · ${t('isi_saldo.total')}`
-      : t('isi_saldo.belum_pilih');
-  const bilahTotal = modeBebas ? (nominal ? rupiah(n) : '') : paket ? rupiah(k ? k.total : paket.total) : '';
+  const totalTampil = modeBebas ? (nominal ? rupiah(n) : '-') : paket ? rupiah(k ? k.total : paket.total) : '-';
+  const judulPopup = modeBebas ? t('isi_saldo.bebas') : paket ? paket.name : t('isi_saldo.ringkasan');
+
   const baris = (a: string, b: string, kuat?: boolean) => (
     <div className="baris">
       <span>{a}</span>
       {kuat ? <strong>{b}</strong> : <span>{b}</span>}
     </div>
+  );
+
+  const isiRincian = modeBebas ? (
+    <>
+      {baris(t('isi_saldo.harga'), nominal ? rupiah(n) : '-')}
+      <p className="redup kecil">{t('isi_saldo.biaya_bebas')}</p>
+    </>
+  ) : paket ? (
+    <>
+      {baris(t('isi_saldo.harga'), rupiah(paket.price))}
+      {k ? baris(t('isi_saldo.potongan_kupon'), rupiah(k.price)) : null}
+      {baris(t('isi_saldo.biaya'), rupiah(k ? k.fee : paket.fee))}
+      <div className="rincian-garis" />
+      {baris(t('isi_saldo.total'), rupiah(k ? k.total : paket.total), true)}
+      {baris(t('isi_saldo.diterima'), paket.display_value)}
+    </>
+  ) : (
+    <p className="redup kecil">{t('isi_saldo.belum_pilih')}</p>
   );
 
   return (
@@ -150,11 +177,29 @@ export default function IsiSaldo() {
                   setSlug(p.slug);
                   setModeBebas(false);
                   setNominal('');
+                  setPesanBayar(null);
                   if (kupon) void cekKupon(kupon.kode, p.slug);
+                  bukaPopupJikaKecil();
                 }}
               />
             ))}
           </div>
+          {paket && !modeBebas ? (
+            <div className="hanya-hp-tablet">
+              <Tombol
+                varian="utama"
+                besar
+                penuh
+                onClick={() => {
+                  setPesanBayar(null);
+                  setPopupBuka(true);
+                }}
+              >
+                <Ikon nama="qr" kelas="ikon-kecil" />
+                {t('isi_saldo.bayar_singkat')} · {totalTampil}
+              </Tombol>
+            </div>
+          ) : null}
           {bebas ? (
             <section className="kartu kartu-isi" style={{ display: 'grid', gap: 14 }}>
               <h2 style={{ fontSize: 16 }}>{t('isi_saldo.bebas')}</h2>
@@ -179,6 +224,22 @@ export default function IsiSaldo() {
                   }
                 }}
               />
+              {modeBebas ? (
+                <div className="hanya-hp-tablet">
+                  <Tombol
+                    varian="utama"
+                    penuh
+                    disabled={!nominalSah}
+                    onClick={() => {
+                      setPesanBayar(null);
+                      setPopupBuka(true);
+                    }}
+                  >
+                    <Ikon nama="qr" kelas="ikon-kecil" />
+                    {t('isi_saldo.bayar_singkat')}
+                  </Tombol>
+                </div>
+              ) : null}
             </section>
           ) : null}
           {data.coupons_enabled ? (
@@ -213,7 +274,6 @@ export default function IsiSaldo() {
           ) : null}
         </div>
         <aside
-          ref={ringkasanRef}
           className="kartu"
           style={{ position: 'sticky', top: 'calc(var(--tinggi-kepala) + 72px)' }}
         >
@@ -222,23 +282,7 @@ export default function IsiSaldo() {
           </div>
           <div className="kartu-isi" style={{ display: 'grid', gap: 16 }}>
             <div className="rincian" style={{ padding: 0 }}>
-              {modeBebas ? (
-                <>
-                  {baris(t('isi_saldo.harga'), nominal ? rupiah(n) : '-')}
-                  <p className="redup kecil">{t('isi_saldo.biaya_bebas')}</p>
-                </>
-              ) : paket ? (
-                <>
-                  {baris(t('isi_saldo.harga'), rupiah(paket.price))}
-                  {k ? baris(t('isi_saldo.potongan_kupon'), rupiah(k.price)) : null}
-                  {baris(t('isi_saldo.biaya'), rupiah(k ? k.fee : paket.fee))}
-                  <div className="rincian-garis" />
-                  {baris(t('isi_saldo.total'), rupiah(k ? k.total : paket.total), true)}
-                  {baris(t('isi_saldo.diterima'), paket.display_value)}
-                </>
-              ) : (
-                <p className="redup kecil">{t('isi_saldo.belum_pilih')}</p>
-              )}
+              {isiRincian}
             </div>
             <div aria-live="polite">
               {pesanBayar ? <Pesan jenis={pesanBayar.jenis}>{pesanBayar.teks}</Pesan> : null}
@@ -250,16 +294,107 @@ export default function IsiSaldo() {
           </div>
         </aside>
       </div>
-      <section className="bilah-bayar" aria-label={t('isi_saldo.ringkasan')} hidden={ringkasanTampak}>
-        <div className="bilah-bayar-teks">
-          <span className="bilah-bayar-nama">{bilahNama}</span>
-          <strong className="bilah-bayar-total angka">{bilahTotal}</strong>
+
+      {/* Pop-up bayar di tengah layar (menggantikan bar lengket bawah) */}
+      <dialog
+        ref={dialogRef}
+        className="popup-beli"
+        aria-labelledby="popup-beli-judul"
+        onCancel={(e) => {
+          if (sibuk) {
+            e.preventDefault();
+            return;
+          }
+          setPopupBuka(false);
+        }}
+        onClose={() => setPopupBuka(false)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) tutupPopup();
+        }}
+      >
+        <div className="popup-beli-isi">
+          <div className="popup-beli-kepala">
+            <div className="popup-beli-judul-grup">
+              <h2 id="popup-beli-judul">{judulPopup}</h2>
+              {!modeBebas && paket && (paket.badge || (paket.bonus_tokens ?? 0) > 0) ? (
+                <div className="popup-beli-lencana">
+                  {paket.badge ? (
+                    <span className={`lencana ${sorot(paket) ? 'lencana-merek' : ''}`}>{paket.badge}</span>
+                  ) : null}
+                  {(paket.bonus_tokens ?? 0) > 0 ? (
+                    <span className="lencana lencana-sukses">{t('harga.bonus')}</span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="popup-beli-tutup"
+              aria-label="Tutup"
+              disabled={sibuk}
+              onClick={tutupPopup}
+            >
+              ×
+            </button>
+          </div>
+
+          <div className="popup-beli-sorotan">
+            <span>{t('isi_saldo.total')}</span>
+            <strong className="angka">{totalTampil}</strong>
+          </div>
+
+          <div className="popup-beli-rincian">{isiRincian}</div>
+
+          {data.coupons_enabled && !modeBebas ? (
+            <div className="popup-beli-kupon">
+              <label htmlFor="kupon-popup" className="label">
+                {t('isi_saldo.kupon')}
+              </label>
+              <div className="popup-beli-kupon-baris">
+                <input
+                  id="kupon-popup"
+                  className="input"
+                  autoComplete="off"
+                  maxLength={40}
+                  value={kodeKupon}
+                  onChange={(e) => setKodeKupon(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void cekKupon(kodeKupon.trim(), slug);
+                    }
+                  }}
+                />
+                <Tombol sibuk={sibukKupon} onClick={() => cekKupon(kodeKupon.trim(), slug)}>
+                  {t('isi_saldo.kupon_pakai')}
+                </Tombol>
+              </div>
+              <div aria-live="polite">
+                {pesanKupon ? <Pesan jenis={pesanKupon.jenis}>{pesanKupon.teks}</Pesan> : null}
+              </div>
+            </div>
+          ) : null}
+
+          <div aria-live="polite">
+            {pesanBayar ? <Pesan jenis={pesanBayar.jenis}>{pesanBayar.teks}</Pesan> : null}
+          </div>
+
+          <div className="popup-beli-aksi">
+            <Tombol varian="utama" besar penuh sibuk={sibuk} disabled={!bisaBayar} onClick={() => bayar()}>
+              <Ikon nama="qr" kelas="ikon-kecil" />
+              {t('isi_saldo.bayar')}
+            </Tombol>
+            <button
+              type="button"
+              className="tombol tombol-hantu tombol-penuh"
+              disabled={sibuk}
+              onClick={tutupPopup}
+            >
+              Pilih paket lain
+            </button>
+          </div>
         </div>
-        <Tombol varian="utama" sibuk={sibuk} disabled={!bisaBayar} onClick={() => bayar(true)}>
-          <Ikon nama="qr" kelas="ikon-kecil" />
-          {t('isi_saldo.bayar_singkat')}
-        </Tombol>
-      </section>
+      </dialog>
     </>
   );
 }
