@@ -1626,8 +1626,8 @@ textarea.input {
 .saldo {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 24px;
-  align-items: end;
+  gap: 18px 24px;
+  align-items: center;
 }
 
 .saldo-label {
@@ -1636,13 +1636,32 @@ textarea.input {
   color: var(--tinta-2);
 }
 
-.saldo-angka {
+.saldo-token-baris {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
   margin-top: 6px;
-  font-size: clamp(34px, 5vw, 46px);
+}
+
+.saldo-angka {
+  margin-top: 0;
+  font-size: clamp(28px, 5vw, 40px);
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+}
+
+.saldo-satuan {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--tinta-2);
+}
+
+.saldo-token-baris .lencana {
+  align-self: center;
+  border-radius: 999px;
 }
 
 .saldo-sub {
@@ -1665,6 +1684,125 @@ textarea.input {
   .saldo-aksi .tombol {
     flex: 1;
   }
+}
+
+.panel-pakai {
+  display: grid;
+  gap: 20px;
+}
+
+.statistik-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.statistik-kotak {
+  padding: 14px 16px;
+  border: 1px solid var(--garis);
+  border-radius: var(--radius-kecil);
+  background: var(--latar);
+  min-width: 0;
+}
+
+.statistik-kotak span {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--tinta-3);
+}
+
+.statistik-kotak strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .statistik-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .statistik-kotak:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .statistik-kotak strong {
+    font-size: 18px;
+  }
+}
+
+.rincian-model-blok {
+  display: grid;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--garis);
+}
+
+.rincian-model-kepala {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rincian-model-kepala h2 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.rincian-model {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.rincian-model li {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rincian-model-baris {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rincian-model-nama {
+  font-weight: 600;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.rincian-model-sub {
+  font-size: 12.5px;
+  color: var(--tinta-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.model-progres {
+  width: 100%;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--latar-2);
+  overflow: hidden;
+}
+
+.model-progres span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--warna-merek);
 }
 
 .statistik {
@@ -1741,7 +1879,6 @@ textarea.input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-
 /* Grafik batang */
 .grafik {
   display: flex;
