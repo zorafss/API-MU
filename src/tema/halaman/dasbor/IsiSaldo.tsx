@@ -4,14 +4,22 @@ import type { CouponResult, Package } from '@bangunweb/toko';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { buatPesanan } from '@/inti/bayar';
-import { rupiah } from '@/inti/format';
+import { angka, ringkas, rupiah } from '@/inti/format';
 import { kodeGalat, pesanGalat } from '@/inti/galat';
 import { usePaket } from '@/inti/hooks';
 import { useSesi } from '@/inti/sesi';
 import { t } from '@/inti/teks';
 import { Isian, Pesan } from '../../Isian';
 import { Ikon } from '../../ikon';
-import { BannerVerifikasi, JudulDasbor, KotakGalat, Memuat, PilihPaket } from '../../Komponen';
+import {
+  BannerVerifikasi,
+  formatNilaiToken,
+  formatTokenDariRupiah,
+  JudulDasbor,
+  KotakGalat,
+  Memuat,
+  PilihPaket,
+} from '../../Komponen';
 import { Tombol } from '../../Tombol';
 
 const sorot = (p: Package) => !!p.badge && /populer|terlaris|rekomendasi/i.test(p.badge);
@@ -134,6 +142,7 @@ export default function IsiSaldo() {
   const bisaBayar = modeBebas ? nominalSah : !!paket;
   const totalTampil = modeBebas ? (nominal ? rupiah(n) : '-') : paket ? rupiah(k ? k.total : paket.total) : '-';
   const judulPopup = modeBebas ? t('isi_saldo.bebas') : paket ? paket.name : t('isi_saldo.ringkasan');
+  const estimasiBebas = modeBebas && nominalSah ? formatTokenDariRupiah(n) : null;
 
   const baris = (a: string, b: string, kuat?: boolean) => (
     <div className="baris">
@@ -145,6 +154,7 @@ export default function IsiSaldo() {
   const isiRincian = modeBebas ? (
     <>
       {baris(t('isi_saldo.harga'), nominal ? rupiah(n) : '-')}
+      {estimasiBebas ? baris(t('isi_saldo.estimasi_token'), estimasiBebas, true) : null}
       <p className="redup kecil">{t('isi_saldo.biaya_bebas')}</p>
     </>
   ) : paket ? (
@@ -154,7 +164,10 @@ export default function IsiSaldo() {
       {baris(t('isi_saldo.biaya'), rupiah(k ? k.fee : paket.fee))}
       <div className="rincian-garis" />
       {baris(t('isi_saldo.total'), rupiah(k ? k.total : paket.total), true)}
-      {baris(t('isi_saldo.diterima'), paket.display_value)}
+      {baris(t('isi_saldo.diterima'), formatNilaiToken(paket), true)}
+      {(paket.bonus_tokens ?? 0) > 0
+        ? baris(t('isi_saldo.bonus_token'), `+${angka(paket.bonus_tokens)} ${t('harga.satuan_token')}`)
+        : null}
     </>
   ) : (
     <p className="redup kecil">{t('isi_saldo.belum_pilih')}</p>
@@ -321,8 +334,10 @@ export default function IsiSaldo() {
                   {paket.badge ? (
                     <span className={`lencana ${sorot(paket) ? 'lencana-merek' : ''}`}>{paket.badge}</span>
                   ) : null}
-                  {(paket.bonus_tokens ?? 0) > 0 ? (
-                    <span className="lencana lencana-sukses">{t('harga.bonus')}</span>
+                    {(paket.bonus_tokens ?? 0) > 0 ? (
+                    <span className="lencana lencana-sukses">
+                      {t('harga.bonus_token', { token: ringkas(paket.bonus_tokens) })}
+                    </span>
                   ) : null}
                 </div>
               ) : null}
