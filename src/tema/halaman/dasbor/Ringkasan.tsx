@@ -1,8 +1,8 @@
 'use client';
-// Dasbor/Ringkasan: saldo, perkiraan hari, aksi cepat, pesanan terakhir, pemakaian 7 hari. MILIK ANDA.
+// Dasbor/Ringkasan: sisa token, perkiraan hari, statistik, rincian per model, pesanan terakhir, grafik 7 hari. MILIK ANDA.
 import type { Customer, Order, Usage } from '@bangunweb/toko';
 import Link from 'next/link';
-import { angka, ringkas } from '@/inti/format';
+import { angka } from '@/inti/format';
 import { useMuat } from '@/inti/hooks';
 import { useSesi } from '@/inti/sesi';
 import { t } from '@/inti/teks';
@@ -41,6 +41,8 @@ export default function Ringkasan() {
     );
   const [p, pesanan, pakai] = data;
   const b = p.balance;
+  const modelTop = [...(pakai?.by_model || [])].sort((x, y) => (y.tokens || 0) - (x.tokens || 0)).slice(0, 5);
+  const maksModel = Math.max(1, ...modelTop.map((m) => Number(m.tokens) || 0));
 
   return (
     <>
@@ -49,43 +51,82 @@ export default function Ringkasan() {
       <div className="kartu kartu-isi saldo">
         <div>
           <div className="saldo-label">{t('dasbor.saldo')}</div>
-          <div className="saldo-angka" data-uji="saldo">
-            {b.display || angka(b.tokens)}
+          <div className="saldo-token-baris">
+            <span className="saldo-angka" data-uji="saldo">
+              {angka(b.tokens)}
+            </span>
+            <span className="saldo-satuan">{t('dasbor.satuan_token')}</span>
+            {b.days_left === null || b.days_left === undefined ? (
+              <span className="lencana">{t('dasbor.perkiraan_kosong')}</span>
+            ) : b.days_left > 365 ? (
+              <span className="lencana lencana-sukses">{t('dasbor.cukup_lama')}</span>
+            ) : (
+              <span className="lencana lencana-sukses">{t('dasbor.cukup_hari', { hari: angka(b.days_left) })}</span>
+            )}
           </div>
-          <p className="saldo-sub">
-            {b.days_left === null || b.days_left === undefined
-              ? t('dasbor.perkiraan_kosong')
-              : b.days_left > 365
-                ? t('dasbor.perkiraan_lama')
-                : t('dasbor.perkiraan', { hari: angka(b.days_left) })}
-          </p>
         </div>
         <div className="saldo-aksi">
           <Link className="tombol tombol-utama" href="/dasbor/isi-saldo">
             <Ikon nama="tambah" kelas="ikon-kecil" />
             {t('dasbor.isi_saldo')}
           </Link>
-          <Link className="tombol" href="/dasbor/kunci">
-            {t('dasbor.buat_kunci')}
-          </Link>
         </div>
       </div>
+
       {pakai ? (
-        <div className="kartu statistik">
-          <div>
-            <span>{t('dasbor.permintaan')}</span>
-            <strong>{angka(pakai.requests)}</strong>
+        <section className="kartu kartu-isi panel-pakai">
+          <div className="statistik-grid">
+            <div className="statistik-kotak">
+              <span>{t('dasbor.token_terpakai')}</span>
+              <strong>{angka(pakai.tokens)}</strong>
+            </div>
+            <div className="statistik-kotak">
+              <span>{t('dasbor.biaya')}</span>
+              <strong>{pakai.display ? (pakai.tokens > 0 ? `≈ ${pakai.display}` : pakai.display) : '-'}</strong>
+            </div>
+            <div className="statistik-kotak">
+              <span>{t('dasbor.permintaan')}</span>
+              <strong>{angka(pakai.requests)}</strong>
+            </div>
           </div>
-          <div>
-            <span>{t('dasbor.token')}</span>
-            <strong>{ringkas(pakai.tokens)}</strong>
+
+          <div className="rincian-model-blok">
+            <div className="rincian-model-kepala">
+              <h2>{t('dasbor.rincian_model')}</h2>
+              <Link href="/dasbor/pemakaian" className="kecil">
+                {t('dasbor.lihat_semua')}
+              </Link>
+            </div>
+            {modelTop.length ? (
+              <ul className="rincian-model">
+                {modelTop.map((m) => {
+                  const jml = Number(m.tokens) || 0;
+                  const persen = jml > 0 ? Math.max(2, Math.round((jml / maksModel) * 100)) : 0;
+                  return (
+                    <li key={m.model || '-'}>
+                      <div className="rincian-model-baris">
+                        <span className="mono rincian-model-nama">{m.model || '-'}</span>
+                      </div>
+                      <span className="rincian-model-sub">
+                        {t('dasbor.per_model_baris', {
+                          token: angka(jml),
+                          permintaan: angka(m.requests || 0),
+                        })}
+                      </span>
+                      <div className="model-progres" aria-hidden="true">
+                        <span style={{ width: `${persen}%` }} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="redup kecil">{t('dasbor.belum_pemakaian_model')}</p>
+            )}
           </div>
-          <div>
-            <span>{t('dasbor.biaya')}</span>
-            <strong>{pakai.display || '-'}</strong>
-          </div>
-        </div>
+        </section>
       ) : null}
+
       <div className="aksi-cepat">
         {AKSI.map(([j, i, k]) => (
           <Link key={j} href={j}>
@@ -94,6 +135,7 @@ export default function Ringkasan() {
           </Link>
         ))}
       </div>
+
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <section className="kartu">
           <div className="kartu-kepala">
