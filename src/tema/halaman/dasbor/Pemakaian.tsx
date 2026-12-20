@@ -1,5 +1,5 @@
 'use client';
-// Pemakaian 7/30/90 hari: ringkasan, grafik per hari, tabel per model. MILIK ANDA.
+// Pemakaian 7/30/90 hari: ringkasan token, rincian per model, grafik per hari. MILIK ANDA.
 import { useState } from 'react';
 import { angka } from '@/inti/format';
 import { usePemakaian } from '@/inti/hooks';
@@ -12,6 +12,7 @@ export default function Pemakaian() {
   const [hari, setHari] = useState(7);
   const { data: u, galat, memuat, muatUlang } = usePemakaian(hari);
   const model = [...(u?.by_model || [])].sort((a, b) => (b.tokens || 0) - (a.tokens || 0));
+  const maksModel = Math.max(1, ...model.map((m) => Number(m.tokens) || 0));
   return (
     <>
       <JudulDasbor judul={t('pemakaian.judul')} sub={t('pemakaian.sub')}>
@@ -28,20 +29,55 @@ export default function Pemakaian() {
       {memuat && !u ? <Memuat baris={4} /> : null}
       {u ? (
         <>
-          <div className="kartu statistik">
-            <div>
-              <span>{t('pemakaian.total_token')}</span>
-              <strong>{angka(u.tokens)}</strong>
+          <section className="kartu kartu-isi panel-pakai">
+            <div className="statistik-grid">
+              <div className="statistik-kotak">
+                <span>{t('pemakaian.total_token')}</span>
+                <strong>{angka(u.tokens)}</strong>
+              </div>
+              <div className="statistik-kotak">
+                <span>{t('pemakaian.biaya')}</span>
+                <strong>{u.display ? (u.tokens > 0 ? `≈ ${u.display}` : u.display) : '-'}</strong>
+              </div>
+              <div className="statistik-kotak">
+                <span>{t('pemakaian.permintaan')}</span>
+                <strong>{angka(u.requests)}</strong>
+              </div>
             </div>
-            <div>
-              <span>{t('pemakaian.permintaan')}</span>
-              <strong>{angka(u.requests)}</strong>
+
+            <div className="rincian-model-blok">
+              <div className="rincian-model-kepala">
+                <h2>{t('pemakaian.per_model')}</h2>
+              </div>
+              {model.length ? (
+                <ul className="rincian-model">
+                  {model.map((m) => {
+                    const jml = Number(m.tokens) || 0;
+                    const persen = jml > 0 ? Math.max(2, Math.round((jml / maksModel) * 100)) : 0;
+                    return (
+                      <li key={m.model || '-'}>
+                        <div className="rincian-model-baris">
+                          <span className="mono rincian-model-nama">{m.model || '-'}</span>
+                        </div>
+                        <span className="rincian-model-sub">
+                          {t('pemakaian.per_model_baris', {
+                            token: angka(jml),
+                            permintaan: angka(m.requests || 0),
+                          })}
+                        </span>
+                        <div className="model-progres" aria-hidden="true">
+                          <span style={{ width: `${persen}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <Kosong ikon="grafik" isi={t('pemakaian.kosong')} />
+              )}
             </div>
-            <div>
-              <span>{t('pemakaian.biaya')}</span>
-              <strong>{u.display || '-'}</strong>
-            </div>
-          </div>
+          </section>
+
           <section className="kartu">
             <div className="kartu-kepala">
               <h2>{t('pemakaian.per_hari')}</h2>
@@ -49,45 +85,6 @@ export default function Pemakaian() {
             <div className="kartu-isi">
               <GrafikBatang perHari={u.by_day} label={t('pemakaian.per_hari')} />
             </div>
-          </section>
-          <section className="kartu">
-            <div className="kartu-kepala">
-              <h2>{t('pemakaian.per_model')}</h2>
-            </div>
-            {model.length ? (
-              <div className="tabel-bungkus">
-                <table className="tabel tabel-hp">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('pemakaian.kol_model')}</th>
-                      <th scope="col" className="kanan">
-                        {t('pemakaian.kol_permintaan')}
-                      </th>
-                      <th scope="col" className="kanan">
-                        {t('pemakaian.kol_token')}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {model.map((m) => (
-                      <tr key={m.model}>
-                        <td>
-                          <span className="mono">{m.model || '-'}</span>
-                        </td>
-                        <td className="kanan" data-label={t('pemakaian.kol_permintaan')}>
-                          {angka(m.requests || 0)}
-                        </td>
-                        <td className="kanan" data-label={t('pemakaian.kol_token')}>
-                          {angka(m.tokens || 0)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <Kosong ikon="grafik" isi={t('pemakaian.kosong')} />
-            )}
           </section>
         </>
       ) : null}
