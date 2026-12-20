@@ -12,7 +12,7 @@ import { useMuat } from '@/inti/hooks';
 import { useSesi } from '@/inti/sesi';
 import { t, tDaftar } from '@/inti/teks';
 import { Ikon, type NamaIkon } from '../../ikon';
-import { JudulDasbor, KotakGalat, Memuat } from '../../Komponen';
+import { formatNilaiToken, JudulDasbor, KotakGalat, Memuat } from '../../Komponen';
 import { useToast } from '../../Toast';
 import { Tombol } from '../../Tombol';
 
@@ -118,8 +118,8 @@ export default function Tagihan() {
     const teks =
       data.status === 'paid'
         ? t('tagihan.lunas_isi', {
-            nilai: data.display_value || rupiah(data.price),
-                        saldo: pelanggan?.balance ? `${angka(pelanggan.balance.tokens)} ${t('dasbor.satuan_token')}` : '-',
+            nilai: data.display_value ? formatNilaiToken(data) : rupiah(data.price),
+            saldo: pelanggan?.balance ? `${angka(pelanggan.balance.tokens)} ${t('harga.satuan_token')}` : '-',
           })
         : kIsi
           ? t(kIsi)
@@ -251,7 +251,7 @@ export default function Tagihan() {
               {baris(t('isi_saldo.harga'), rupiah(data.price))}
               {baris(t('isi_saldo.biaya'), rupiah(data.fee))}
               {baris(t('isi_saldo.total'), rupiah(data.total), true)}
-              {data.display_value ? baris(t('isi_saldo.diterima'), data.display_value) : null}
+              {data.display_value ? baris(t('isi_saldo.diterima'), formatNilaiToken(data), true) : null}
             </div>
             <div className="kartu-kaki">
               <Tombol
