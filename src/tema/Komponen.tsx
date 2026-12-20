@@ -4,7 +4,7 @@ import type { Model, Order, Package } from '@bangunweb/toko';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { angka, rupiah, tanggalJam, tanggalPendek } from '@/inti/format';
+import { angka, ringkas, rupiah, tanggalJam, tanggalPendek } from '@/inti/format';
 import { pesanGalat } from '@/inti/galat';
 import { useSesi } from '@/inti/sesi';
 import { t } from '@/inti/teks';
@@ -77,6 +77,57 @@ export function LencanaStatus({ status }: { status: string }) {
 
 /* ---------- paket ---------- */
 
+/**
+ * Opsional: isi konversi token per Rp1 bila API paket hanya mengirim display_value berformat "Rp...".
+ * Contoh: bila Rp1 = 2.000 token, isi 2000.
+ * Biarkan null bila server sudah mengirim token di display_value / total_tokens / base_tokens.
+ */
+export const TOKEN_PER_RUPIAH: number | null = null;
+
+const POLA_RUPIAH = /^\s*(rp|idr)\b/i;
+
+function parseNominalRupiah(teks?: string | null): number | null {
+  if (!teks || !POLA_RUPIAH.test(teks)) return null;
+  const bersih = teks.replace(/,\d+$/, '').replace(/[^\d]/g, '');
+  if (!bersih) return null;
+  const n = Number(bersih);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** Konversi nominal Rupiah ke teks token memakai TOKEN_PER_RUPIAH (bila diisi). */
+export function formatTokenDariRupiah(nominal?: number | null): string | null {
+  if (!TOKEN_PER_RUPIAH || TOKEN_PER_RUPIAH <= 0) return null;
+  if (typeof nominal !== 'number' || !Number.isFinite(nominal) || nominal <= 0) return null;
+  return `${angka(Math.round(nominal * TOKEN_PER_RUPIAH))} ${t('harga.satuan_token')}`;
+}
+
+/** Ambil tampilan token diterima secara live dari paket/pesanan. */
+export function formatNilaiToken(item: {
+  display_value?: string | null;
+  bonus_tokens?: number | null;
+}): string {
+  const raw = item as unknown as Record<string, unknown>;
+  const satuan = t('harga.satuan_token');
+  if (typeof raw.total_tokens === 'number' && Number.isFinite(raw.total_tokens) && raw.total_tokens > 0) {
+    return `${angka(raw.total_tokens)} ${satuan}`;
+  }
+  const tampil = item.display_value?.trim();
+  if (tampil && !POLA_RUPIAH.test(tampil)) {
+    return /^[\d.,\s]+$/.test(tampil) ? `${tampil} ${satuan}` : tampil;
+  }
+  if (typeof raw.base_tokens === 'number' && Number.isFinite(raw.base_tokens) && raw.base_tokens > 0) {
+    const bonus =
+      typeof item.bonus_tokens === 'number' && Number.isFinite(item.bonus_tokens) && item.bonus_tokens > 0
+        ? item.bonus_tokens
+        : 0;
+    return `${angka(raw.base_tokens + bonus)} ${satuan}`;
+  }
+  const nominal = parseNominalRupiah(tampil);
+  const konversi = formatTokenDariRupiah(nominal);
+  if (konversi) return konversi;
+  return tampil || '-';
+}
+
 const sorot = (p: Package) => !!p.badge && /populer|terlaris|rekomendasi/i.test(p.badge);
 
 function IsiPaket({ p }: { p: Package }) {
@@ -88,10 +139,11 @@ function IsiPaket({ p }: { p: Package }) {
       </div>
       <div className="paket-harga">{rupiah(p.price)}</div>
       <div className="paket-terima">
-        {t('harga.diterima')}: <strong>{p.display_value}</strong>
+        <span className="paket-terima-label">{t('harga.diterima')}:</span>
+        <strong className="paket-terima-nilai">{formatNilaiToken(p)}</strong>
         {(p.bonus_tokens ?? 0) > 0 ? (
-          <span className="lencana lencana-sukses" style={{ marginLeft: 6 }}>
-            {t('harga.bonus')}
+          <span className="lencana lencana-sukses paket-terima-bonus">
+            {t('harga.bonus_token', { token: ringkas(p.bonus_tokens) })}
           </span>
         ) : null}
       </div>
@@ -317,7 +369,7 @@ export function GrafikBatang({ perHari, label }: { perHari: { date?: string; tok
 
 /* ---------- dasbor ---------- */
 
-export function BarisPesanan({ o }: { o: Order }) {
+export function BarisPesanan({o.display_value ? ` · ${formatNilaiToken(o)}` : ''}) {
   const tujuan = `/dasbor/tagihan/${o.id}`;
   return (
     <li>
