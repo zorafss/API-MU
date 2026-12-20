@@ -278,6 +278,7 @@ export const TEKS = {
     bayar_singkat: 'Bayar',
     belum_pilih: 'Pilih paket atau isi nominal dulu.',
     biaya_bebas: 'Biaya QRIS dihitung saat tagihan dibuat.',
+    pilih_lain: 'Pilih paket lain',
   },
   tagihan: {
     judul: 'Tagihan #{id}',
