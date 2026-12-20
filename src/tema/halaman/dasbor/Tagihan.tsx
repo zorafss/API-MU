@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { urlAman } from '@/inti/alamat';
 import { pantauPesanan, simpanQr, sumberQr } from '@/inti/bayar';
-import { batasWaktu, hitungMundur, rupiah } from '@/inti/format';
+import { angka, batasWaktu, hitungMundur, rupiah } from '@/inti/format';
 import { dibatalkan, kodeGalat, pesanGalat } from '@/inti/galat';
 import { useMuat } from '@/inti/hooks';
 import { useSesi } from '@/inti/sesi';
