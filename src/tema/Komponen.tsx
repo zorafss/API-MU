@@ -369,7 +369,7 @@ export function GrafikBatang({ perHari, label }: { perHari: { date?: string; tok
 
 /* ---------- dasbor ---------- */
 
-export function BarisPesanan({o.display_value ? ` · ${formatNilaiToken(o)}` : ''}) {
+export function BarisPesanan({ o }: { o: Order }) {
   const tujuan = `/dasbor/tagihan/${o.id}`;
   return (
     <li>
@@ -379,7 +379,7 @@ export function BarisPesanan({o.display_value ? ` · ${formatNilaiToken(o)}` : '
         </Link>
         <span>
           {tanggalJam(o.created_at)}
-          {o.display_value ? ` · ${o.display_value}` : ''}
+          {o.display_value ? ` · ${formatNilaiToken(o)}` : ''}
         </span>
       </div>
       <div className="daftar-kanan">
