@@ -1112,9 +1112,22 @@ textarea.input {
 }
 
 .paket-terima {
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 13.5px;
   color: var(--tinta-2);
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.paket-terima-nilai {
+  color: var(--tinta);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.paket-terima-bonus {
+  margin-top: 2px;
 }
 
 .paket-rinci {
