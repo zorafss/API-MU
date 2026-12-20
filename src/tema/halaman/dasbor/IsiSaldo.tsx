@@ -31,7 +31,7 @@ export default function IsiSaldo() {
   const [slug, setSlug] = useState<string | null>(null);
   const [nominal, setNominal] = useState('');
   const [kodeKupon, setKodeKupon] = useState('');
-  const [kupon, setKupon] = useState<{ kode: string; hasil: CouponResult } | null>(null);
+  const [kupon, setKupon] = useState<{ slug: string; kode: string; hasil: CouponResult } | null>(null);
   const [pesanKupon, setPesanKupon] = useState<{ jenis: 'sukses' | 'galat'; teks: string } | null>(null);
   const [sibukKupon, setSibukKupon] = useState(false);
   const [pesanBayar, setPesanBayar] = useState<{ jenis: 'galat' | 'peringatan'; teks: string } | null>(null);
@@ -39,6 +39,7 @@ export default function IsiSaldo() {
   const [modeBebas, setModeBebas] = useState(false);
   const [popupBuka, setPopupBuka] = useState(false);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const kuponReqRef = useRef(0);
 
   // Sinkronisasi state React dengan native Top Layer <dialog> (selalu di atas badge Netlify).
   useEffect(() => {
@@ -96,22 +97,27 @@ export default function IsiSaldo() {
 
   async function cekKupon(kode: string, s: string | null) {
     if (!kode || !s) return;
+    const reqId = ++kuponReqRef.current;
     setSibukKupon(true);
     try {
       const r = await toko.store.checkCoupon(kode, s);
-      setKupon(r.valid ? { kode, hasil: r } : null);
+      if (reqId !== kuponReqRef.current) return;
+      setKupon(r.valid ? { slug: s, kode, hasil: r } : null);
       setPesanKupon(
         r.valid
           ? { jenis: 'sukses', teks: t('harga.kupon_berlaku', { total: rupiah(r.total) }) }
           : { jenis: 'galat', teks: r.message || t('harga.kupon_tidak') },
       );
     } catch (e) {
+      if (reqId !== kuponReqRef.current) return;
       setKupon(null);
       setPesanKupon({ jenis: 'galat', teks: pesanGalat(e) });
     } finally {
-      setSibukKupon(false);
+      if (reqId === kuponReqRef.current) setSibukKupon(false);
     }
   }
+
+  const kuponAktif = !modeBebas && kupon && kupon.slug === slug ? kupon : null;
 
   async function bayar() {
     setPesanBayar(null);
@@ -119,7 +125,7 @@ export default function IsiSaldo() {
     try {
       const o = await buatPesanan(
         toko,
-        paket && !modeBebas ? { package: paket.slug, coupon: kupon?.kode } : { amount: n },
+        paket && !modeBebas ? { package: paket.slug, coupon: kuponAktif?.kode } : { amount: n },
       );
       router.push(`/dasbor/tagihan/${o.id}`);
     } catch (e) {
@@ -138,7 +144,7 @@ export default function IsiSaldo() {
     if (!sibuk) setPopupBuka(false);
   }
 
-  const k = kupon?.hasil;
+  const k = kuponAktif?.hasil;
   const bisaBayar = modeBebas ? nominalSah : !!paket;
   const totalTampil = modeBebas ? (nominal ? rupiah(n) : '-') : paket ? rupiah(k ? k.total : paket.total) : '-';
   const judulPopup = modeBebas ? t('isi_saldo.bebas') : paket ? paket.name : t('isi_saldo.ringkasan');
@@ -187,11 +193,19 @@ export default function IsiSaldo() {
                 p={p}
                 terpilih={!modeBebas && p.slug === slug}
                 onPilih={() => {
+                  const samaPaket = !modeBebas && p.slug === slug;
                   setSlug(p.slug);
                   setModeBebas(false);
                   setNominal('');
                   setPesanBayar(null);
-                  if (kupon) void cekKupon(kupon.kode, p.slug);
+                  if (!samaPaket) {
+                    if (kupon) void cekKupon(kupon.kode, p.slug);
+                    else {
+                      kuponReqRef.current += 1;
+                      setSibukKupon(false);
+                      setPesanKupon(null);
+                    }
+                  }
                   bukaPopupJikaKecil();
                 }}
               />
@@ -232,6 +246,8 @@ export default function IsiSaldo() {
                   const ada = !!e.target.value;
                   setModeBebas(ada);
                   if (ada) {
+                    kuponReqRef.current += 1;
+                    setSibukKupon(false);
                     setKupon(null);
                     setPesanKupon(null);
                   }
@@ -249,7 +265,7 @@ export default function IsiSaldo() {
                     }}
                   >
                     <Ikon nama="qr" kelas="ikon-kecil" />
-                    {t('isi_saldo.bayar_singkat')}
+                    {nominalSah ? `${t('isi_saldo.bayar_singkat')} · ${totalTampil}` : t('isi_saldo.bayar_singkat')}
                   </Tombol>
                 </div>
               ) : null}
@@ -286,10 +302,7 @@ export default function IsiSaldo() {
             </section>
           ) : null}
         </div>
-        <aside
-          className="kartu"
-          style={{ position: 'sticky', top: 'calc(var(--tinggi-kepala) + 72px)' }}
-        >
+        <aside className="kartu" style={{ position: 'sticky', top: 'calc(var(--tinggi-kepala) + 72px)' }}>
           <div className="kartu-kepala">
             <h2>{t('isi_saldo.ringkasan')}</h2>
           </div>
@@ -308,7 +321,7 @@ export default function IsiSaldo() {
         </aside>
       </div>
 
-      {/* Pop-up bayar di tengah layar (menggantikan bar lengket bawah) */}
+      {/* Pop-up bayar di tengah layar (menggantikan bilah lengket bawah agar bebas dari badge Netlify). */}
       <dialog
         ref={dialogRef}
         className="popup-beli"
@@ -322,7 +335,14 @@ export default function IsiSaldo() {
         }}
         onClose={() => setPopupBuka(false)}
         onClick={(e) => {
-          if (e.target === e.currentTarget) tutupPopup();
+          if (e.target !== e.currentTarget) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const diLuar =
+            e.clientX < rect.left ||
+            e.clientX > rect.right ||
+            e.clientY < rect.top ||
+            e.clientY > rect.bottom;
+          if (diLuar) tutupPopup();
         }}
       >
         <div className="popup-beli-isi">
@@ -334,7 +354,7 @@ export default function IsiSaldo() {
                   {paket.badge ? (
                     <span className={`lencana ${sorot(paket) ? 'lencana-merek' : ''}`}>{paket.badge}</span>
                   ) : null}
-                    {(paket.bonus_tokens ?? 0) > 0 ? (
+                  {(paket.bonus_tokens ?? 0) > 0 ? (
                     <span className="lencana lencana-sukses">
                       {t('harga.bonus_token', { token: ringkas(paket.bonus_tokens) })}
                     </span>
@@ -345,16 +365,16 @@ export default function IsiSaldo() {
             <button
               type="button"
               className="popup-beli-tutup"
-              aria-label="Tutup"
+              aria-label={t('umum.tutup')}
               disabled={sibuk}
               onClick={tutupPopup}
             >
-              ×
+              <Ikon nama="tutup" kelas="ikon-kecil" />
             </button>
           </div>
 
           <div className="popup-beli-sorotan">
-            <span>{t('isi_saldo.total')}</span>
+            <span>{modeBebas ? t('isi_saldo.harga') : t('isi_saldo.total')}</span>
             <strong className="angka">{totalTampil}</strong>
           </div>
 
@@ -405,7 +425,7 @@ export default function IsiSaldo() {
               disabled={sibuk}
               onClick={tutupPopup}
             >
-              Pilih paket lain
+              {t('isi_saldo.pilih_lain')}
             </button>
           </div>
         </div>
