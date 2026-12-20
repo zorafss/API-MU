@@ -119,7 +119,7 @@ export default function Tagihan() {
       data.status === 'paid'
         ? t('tagihan.lunas_isi', {
             nilai: data.display_value || rupiah(data.price),
-            saldo: pelanggan?.balance.display || '-',
+                        saldo: pelanggan?.balance ? `${angka(pelanggan.balance.tokens)} ${t('dasbor.satuan_token')}` : '-',
           })
         : kIsi
           ? t(kIsi)
