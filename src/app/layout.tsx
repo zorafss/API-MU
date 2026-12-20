@@ -1,8 +1,7 @@
 // Kerangka seluruh situs: huruf, metadata dari toko (SSR), penyedia sesi, kepala & kaki.
 import type { Metadata, Viewport } from 'next';
 import { Newsreader, Plus_Jakarta_Sans } from 'next/font/google';
-import type { CSSProperties, ReactNode } from 'react';
-import { warnaMerek } from '@/inti/alamat';
+import type { ReactNode } from 'react';
 import { dataPublik } from '@/inti/server';
 import { SesiProvider } from '@/inti/sesi';
 import { t } from '@/inti/teks';
@@ -37,16 +36,18 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export async function generateViewport(): Promise<Viewport> {
-  const { store } = await dataPublik();
-  return { themeColor: warnaMerek(store?.color)?.merek || '#1f4fd8' };
+  return {
+    width: 'device-width',
+    initialScale: 1,
+    viewportFit: 'cover',
+    themeColor: '#1d4ed8',
+  };
 }
 
 export default async function TataUtama({ children }: { children: ReactNode }) {
   const { store } = await dataPublik();
-  const w = warnaMerek(store?.color);
-  const gaya = (w ? { '--warna-merek': w.merek, '--merek-teks': w.teks } : {}) as CSSProperties;
   return (
-    <html lang="id" className={`${jakarta.variable} ${newsreader.variable}`} style={gaya}>
+    <html lang="id" className={`${jakarta.variable} ${newsreader.variable}`}>
       <body>
         <SesiProvider storeAwal={store}>
           <ToastProvider>
