@@ -41,13 +41,27 @@ export function urlAman(u: string | null | undefined): string | null {
   }
 }
 
-/** Warna merek sah (#rrggbb) + warna teks kontras di atasnya. */
-export function warnaMerek(warna?: string | null): { merek: string; teks: string } | null {
+/**
+ * Warna merek sah (#rrggbb) + warna teks tombol (putih atau gelap, mana yang kontrasnya lebih tinggi).
+ * `tautan` (v1.1) hanya ada bila warna merek kurang kontras sebagai teks di latar putih: warna merek digelapkan
+ * bertahap sampai kontras ≥ 4,6 (AA) → isi ke --tautan-terang.
+ */
+export function warnaMerek(warna?: string | null): { merek: string; teks: string; tautan?: string } | null {
   if (!warna || !/^#[0-9a-f]{6}$/i.test(warna)) return null;
   const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lum = (r: number, g: number, b: number) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const kontras = (a: number, c: number) => (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05);
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(warna.slice(i, i + 2), 16) / 255);
-  const L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  return { merek: warna, teks: L > 0.45 ? '#0e1726' : '#ffffff' };
+  const L = lum(r, g, b);
+  const teks = kontras(L, 1) >= kontras(L, 0.0088) ? '#ffffff' : '#0e1726';
+  let k = 0;
+  while (k < 0.9 && kontras(lum(r * (1 - k), g * (1 - k), b * (1 - k)), 1) < 4.6) k += 0.04;
+  if (k <= 0) return { merek: warna, teks };
+  const hx = (c: number) =>
+    Math.round(c * (1 - k) * 255)
+      .toString(16)
+      .padStart(2, '0');
+  return { merek: warna, teks, tautan: `#${hx(r)}${hx(g)}${hx(b)}` };
 }
 
 /** Bot Telegram toko → tautan t.me (username divalidasi). */

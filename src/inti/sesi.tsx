@@ -84,8 +84,11 @@ export function SesiProvider({ storeAwal, children }: { storeAwal: Store | null;
   useEffect(() => {
     const w = warnaMerek(store?.color);
     if (!w) return;
-    document.documentElement.style.setProperty('--warna-merek', w.merek);
-    document.documentElement.style.setProperty('--merek-teks', w.teks);
+    const akar = document.documentElement.style;
+    akar.setProperty('--warna-merek', w.merek);
+    akar.setProperty('--merek-teks', w.teks);
+    if (w.tautan) akar.setProperty('--tautan-terang', w.tautan);
+    else akar.removeProperty('--tautan-terang');
   }, [store?.color]);
 
   const nilai = useMemo(
